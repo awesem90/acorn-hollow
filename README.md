@@ -5,7 +5,10 @@ A cozy, child-friendly pixel-art game about chipmunks collecting acorns.
 
 ## Play
 
-- **Easiest:** double-click `index.html` (works offline; the pixel font needs internet, but there's a fallback font).
+**▶ Play online: https://awesem90.github.io/acorn-hollow/** (phone, tablet, Steam Deck, PC: any
+browser). Every push to `main` updates it within a minute or two.
+
+- **Offline:** double-click `index.html` (works offline; the pixel font needs internet, but there's a fallback font).
 - **Dev server** (recommended while developing, no caching):
   ```powershell
   powershell -ExecutionPolicy Bypass -File serve.ps1
@@ -19,8 +22,8 @@ A cozy, child-friendly pixel-art game about chipmunks collecting acorns.
   browser. The first time, Windows asks whether PowerShell may use the network: allow
   **Private networks** only. Hold the phone sideways; on Android the game goes full screen on the
   first tap. Tip: "Add to Home screen" in the browser menu gives it an app icon.
-- **Steam Deck**: copy the folder over and open `index.html` in the Deck's browser
-  (controllers only work from a file or https page, not from the `http://192.168…` address).
+- **Steam Deck**: open the online link in the Deck's browser (or copy the folder over and open
+  `index.html`). Controllers only work from https or a file, not from the `http://192.168…` address.
 
 | | Player using keyboard (left) | Player using keyboard (right) | Gamepad | Touch screen |
 |---|---|---|---|---|
