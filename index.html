@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1f140c">
+<title>Acorn Hollow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* No words anywhere in the game: only pictures and numbers. */
+  :root { --s: 3; }
+  html, body {
+    margin: 0; height: 100%; background: #1f140c; overflow: hidden;
+    font-family: 'Pixelify Sans', 'Trebuchet MS', sans-serif; color: #fff4dc;
+  }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #ui { position: absolute; inset: 0; pointer-events: none; font-size: calc(var(--s) * 6px); }
+  img.icon { image-rendering: pixelated; vertical-align: middle; display: inline-block; }
+
+  /* HUD */
+  #hud { position: absolute; left: 0; right: 0; top: calc(var(--s) * 2px); display: flex;
+         justify-content: space-between; padding: 0 calc(var(--s) * 3px); }
+  #players, #house { display: flex; gap: calc(var(--s) * 2.5px); }
+  .chip { display: flex; align-items: center; gap: calc(var(--s) * 1.5px);
+          background: rgba(46, 28, 14, 0.82); border: calc(var(--s) * 1px) solid #c9995a;
+          border-radius: calc(var(--s) * 3px); padding: 0 calc(var(--s) * 2.5px); height: calc(var(--s) * 12px);
+          box-shadow: 0 calc(var(--s) * 1px) 0 rgba(0,0,0,0.35); }
+  .chip b { font-weight: 700; min-width: 1ch; }
+  .chip .face { height: calc(var(--s) * 9px); }
+  .chip.bump { animation: bump 0.35s; }
+  @keyframes bump { 40% { transform: scale(1.25); } }
+
+  /* Quest card: the current goal as a picture story */
+  #quest { position: absolute; right: calc(var(--s) * 3px); top: calc(var(--s) * 17px);
+           background: #f6e7c8; border: calc(var(--s) * 1px) solid #6b4423; border-radius: calc(var(--s) * 3px);
+           padding: calc(var(--s) * 2px) calc(var(--s) * 3px); display: none; flex-direction: column;
+           align-items: center; gap: calc(var(--s) * 1.5px);
+           box-shadow: inset 0 0 0 calc(var(--s) * 0.7px) #e3c99a, 0 calc(var(--s) * 1px) 0 rgba(0,0,0,0.4); }
+  #questNow, #questPips, #questSteps { display: flex; align-items: center; gap: calc(var(--s) * 1.5px); }
+  #questSteps { gap: calc(var(--s) * 1px); }
+  #questSteps .step { position: relative; opacity: 0.35; }
+  #questSteps .step.done { opacity: 1; }
+  #questSteps .step.now { opacity: 1; animation: bob 0.9s ease-in-out infinite; }
+  #questSteps .step .tick { position: absolute; right: calc(var(--s) * -2px); bottom: calc(var(--s) * -2px); }
+  #quest.done { animation: celebrate 0.7s; }
+  @keyframes celebrate { 30% { transform: scale(1.18) rotate(-3deg); background: #fff3b0; } }
+
+  /* Button prompt above a player: [key] + picture */
+  .prompt { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; display: none;
+            background: rgba(255, 248, 234, 0.95); border-radius: calc(var(--s) * 2.5px);
+            padding: calc(var(--s) * 1px) calc(var(--s) * 1.5px); border: calc(var(--s) * 0.7px) solid #8a5a30; }
+  .prompt > span { display: flex; align-items: center; gap: calc(var(--s) * 1.5px); }
+
+  /* Speech/thought bubble with pictures (and big numbers) */
+  .bubble { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center;
+            gap: calc(var(--s) * 2px); background: #fff8ea; color: #4a2c16; white-space: nowrap;
+            border: calc(var(--s) * 1px) solid #6b4423; border-radius: calc(var(--s) * 5px);
+            padding: calc(var(--s) * 2.5px) calc(var(--s) * 3.5px);
+            box-shadow: 0 calc(var(--s) * 1.5px) 0 rgba(0,0,0,0.35); animation: pop 0.25s ease-out; }
+  .bubble::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--s) * -4px); transform: translateX(-50%);
+                   border: calc(var(--s) * 3px) solid transparent; border-top-color: #6b4423; border-bottom: 0; }
+  .bubble.out { animation: fadeOut 0.3s forwards; }
+  .num { font-size: calc(var(--s) * 18px); font-weight: 700; line-height: 0.9; color: #4a2c16; }
+  @keyframes pop { 0% { transform: translate(-50%, -100%) scale(0.3); opacity: 0; }
+                   70% { transform: translate(-50%, -100%) scale(1.1); opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; margin-top: calc(var(--s) * -4px); } }
+
+  /* Toast: big picture message in the middle of the screen */
+  #toast { position: absolute; left: 50%; top: 38%; }
+  #toast .bubble::after { display: none; }
+
+  /* Floating "+3" numbers */
+  .float { position: absolute; transform: translate(-50%, -100%); font-weight: 700; display: flex; align-items: center;
+           gap: calc(var(--s) * 1px); text-shadow: 0 calc(var(--s) * 0.7px) 0 #3a2010, 0 0 calc(var(--s) * 2px) #3a2010;
+           animation: floatUp 1.2s ease-out forwards; white-space: nowrap; }
+  @keyframes floatUp { 0% { opacity: 0; margin-top: 0; } 15% { opacity: 1; }
+                       100% { opacity: 0; margin-top: calc(var(--s) * -14px); } }
+  @keyframes bob { 50% { transform: translateY(calc(var(--s) * -1px)); } }
+
+  #joinHint { position: absolute; right: calc(var(--s) * 3px); bottom: calc(var(--s) * 3px); display: flex;
+              align-items: center; gap: calc(var(--s) * 1.5px); opacity: 0.8; }
+
+  /* Title screen: pictures only */
+  #title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; gap: calc(var(--s) * 6px);
+           background: radial-gradient(ellipse at center, rgba(30,18,8,0.5), rgba(20,12,5,0.85)); }
+  #title .hero { display: flex; align-items: flex-end; gap: calc(var(--s) * 3px); animation: bob 1.4s ease-in-out infinite; }
+  #title .card { display: grid; grid-template-columns: auto auto; gap: calc(var(--s) * 3px) calc(var(--s) * 8px);
+                 align-items: center; background: rgba(46, 28, 14, 0.75); border: calc(var(--s) * 1px) solid #c9995a;
+                 border-radius: calc(var(--s) * 4px); padding: calc(var(--s) * 4px) calc(var(--s) * 6px); }
+  #title .keys { display: grid; grid-template-columns: repeat(3, auto); gap: calc(var(--s) * 0.7px); justify-items: center; }
+  #title .keys .top { grid-column: 2; grid-row: 1; }
+  #title .keys img:not(.top) { grid-row: 2; }
+  #title .go { animation: pulse 1.2s ease-in-out infinite; }
+  .touchOnly { display: none !important; }
+  body.touch .touchOnly { display: revert !important; }
+  body.touch .kbOnly { display: none !important; }
+
+  /* Touch controls (phones/tablets): floating thumb stick on the left half, paw button on the right */
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+         -webkit-tap-highlight-color: transparent; }
+  /* Portrait phone: a little phone picture turning sideways says "turn me" without words */
+  #rotateHint { display: none; position: fixed; left: 50%; top: 14%; transform: translateX(-50%);
+                width: 54px; image-rendering: pixelated; animation: turn 2.4s ease-in-out infinite; }
+  @media (orientation: portrait) { body.touch #rotateHint { display: block; } }
+  @keyframes turn { 0%, 25% { transform: translateX(-50%) rotate(0); } 60%, 100% { transform: translateX(-50%) rotate(-90deg); } }
+  body.touch #joinHint { right: auto; left: 50%; transform: translateX(-50%); }
+  #touch { display: none; }
+  body.touch #touch { display: block; }
+  #stickZone { position: fixed; left: 0; top: 0; bottom: 0; width: 50%; z-index: 5; }
+  #stickBase { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+               left: calc(env(safe-area-inset-left) + 90px); top: calc(100% - 90px);
+               background: rgba(107, 84, 64, 0.35); border: 3px solid rgba(255, 244, 220, 0.35);
+               transition: opacity 0.2s; opacity: 0.6; pointer-events: none; }
+  #stickBase.live { opacity: 1; transition: none; }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+               border-radius: 50%; background: #f4efe4; border: 3px solid #3a2416;
+               box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+  #tapBtn { position: fixed; z-index: 5; right: calc(env(safe-area-inset-right) + 34px); bottom: 34px;
+            width: 104px; height: 104px; background-size: 100% 100%; image-rendering: pixelated;
+            filter: drop-shadow(0 4px 0 rgba(0,0,0,0.4)); opacity: 0.9; }
+  #tapBtn.down { transform: translateY(3px) scale(0.94); filter: drop-shadow(0 1px 0 rgba(0,0,0,0.4)) brightness(1.1); }
+  @keyframes pulse { 50% { transform: scale(1.2); } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="384" height="224"></canvas>
+  <div id="ui">
+    <div id="hud">
+      <div id="players"></div>
+      <div id="house">
+        <div class="chip" id="chipDay"><img class="icon" data-icon="sun"><b id="day">1</b></div>
+        <div class="chip" id="chipStash"><img class="icon" data-icon="basket"><b id="stash">0</b></div>
+        <div class="chip" id="chipMuffins"><img class="icon" data-icon="muffin"><b id="muffins">0</b></div>
+        <div class="chip" id="chipStars"><img class="icon" data-icon="star"><b id="stars">0</b></div>
+      </div>
+    </div>
+    <div id="quest"><div id="questNow"></div><div id="questPips"></div><div id="questSteps"></div></div>
+    <div id="prompts"></div>
+    <div id="bubbles"></div>
+    <div id="floats"></div>
+    <div id="toast"></div>
+    <div id="joinHint"></div>
+    <div id="title">
+      <div class="hero" id="titleHero"></div>
+      <div class="card">
+        <div class="keys touchOnly"><img class="icon top" data-icon="stick" data-scale="1.4"></div>
+        <img class="icon go touchOnly" data-icon="tap" data-scale="1.4">
+        <div class="keys kbOnly"><img class="icon top" data-icon="keyW"><img class="icon" data-icon="keyA"><img class="icon" data-icon="keyS"><img class="icon" data-icon="keyD"></div>
+        <img class="icon go kbOnly" data-icon="keyE">
+        <div class="keys kbOnly"><img class="icon top" data-icon="keyup"><img class="icon" data-icon="keyleft"><img class="icon" data-icon="keydown"><img class="icon" data-icon="keyright"></div>
+        <img class="icon go kbOnly" data-icon="keyEnter">
+        <div class="keys"><img class="icon top" data-icon="gamepad" data-scale="1.4"></div>
+        <img class="icon go" data-icon="padA">
+      </div>
+    </div>
+  </div>
+</div>
+<img id="rotateHint" alt="">
+<div id="touch"><div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div><div id="tapBtn"></div></div>
+
+<script src="src/util.js"></script>
+<script src="src/art.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/input.js"></script>
+<script src="assets/chipmunk.js"></script>
+<script src="src/player.js"></script>
+<script src="src/room.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
